@@ -8,11 +8,12 @@ import { CURSOR_MODES, isSelectMode, cursorMode, selectKind } from './selectKind
 /** What the pointer does: one control, three choices.
  *
  * The face says which of them is in hand and switches between moving and
- * selecting, since those are the two the reader alternates between and a
- * completed selection already puts the mode back to Move view. Which shape a
- * selection is drawn in is remembered, so the face comes back to the one last
- * used rather than to a default nobody chose. The third choice, and everything
- * about what is already picked, is behind the arrow.
+ * selecting, since those are the two the reader alternates between. A finished
+ * selection leaves Select on: regions add up, and dropping back to Move view
+ * after each one turned every second drag into a pan. Which shape a selection is
+ * drawn in is remembered, so the face comes back to the one last used rather
+ * than to a default nobody chose. The third choice, and everything about what
+ * is already picked, is behind the arrow.
  */
 export default function CursorTool({ mode, shape, picked = 0, rows = 0, root, onMode, onShape, onClear }) {
   const [anchor, setAnchor] = useState(null)
@@ -51,7 +52,7 @@ export default function CursorTool({ mode, shape, picked = 0, rows = 0, root, on
           : 'No selection'}</small>
         <button type="button" disabled={!picked} onClick={() => { onClear(); close() }}>Clear selection</button>
       </div>
-      <div className="al-menu-actions"><small>After selection, the cursor returns to Move view. Your selection mode is saved for next time.</small><button onClick={close}>Close</button></div>
+      <div className="al-menu-actions"><small>Selecting stays on until you switch back to Move view or press Esc twice. Drag selected cells to a layer; hold Space to pan.</small><button onClick={close}>Close</button></div>
     </ControlMenu>
   </>
 }

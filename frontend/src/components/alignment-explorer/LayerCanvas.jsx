@@ -15,7 +15,7 @@ import { resolveBrowsingControls, readWheelEvent, beginWheelGesture, resolveWhee
  * coordinates and renderer drive the complete non-WebGL fallback. */
 /** How far a press on the picked cells may travel and still be a click. */
 const TRANSFER_SLOP=2
-const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCamera, inventory, rowsById, tiles, annotations, connections, offWindow, counts, gaps, conservation, light, config, onCamera, onCopyChunk, onBlockToLayer, onBrowseSelection, onRemoveBlock, onRemoveRow, onDeselect, onAggregate, onToggleRows, onSelection, onSelectionDrag, onSelectionDrop, onMove, onHighlight, onUnlight, onInspect, onSize, onFallback, onSourceBlock, onReorderRow, onZoomLimit, onBlockContext, onPickTranscript, onPickFeature, focusOf, blockContext }, ref) {
+const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCamera, inventory, rowsById, tiles, annotations, connections, offWindow, counts, gaps, conservation, light, config, onCamera, onCopyChunk, onBlockToLayer, onBrowseSelection, onRemoveBlock, onRemoveRow, onDeselect, onAggregate, onToggleRows, onSelection, onSelectionDrag, onSelectionDrop, onMode, onMove, onHighlight, onUnlight, onInspect, onSize, onFallback, onSourceBlock, onReorderRow, onZoomLimit, onBlockContext, onPickTranscript, onPickFeature, focusOf, blockContext }, ref) {
   const host = useRef(null), engine = useRef(null), latest = useRef(null), interaction = useRef(null), hits = useRef([]), space = useRef(false)
   const [size, setSize] = useState({width:800,height:500}), [drag,setDrag] = useState(null), [rectangle,setRectangle] = useState(null), [reorder,setReorder] = useState(null), [overSelection,setOverSelection] = useState(false), [hoverPick,setHoverPick] = useState(null), [hover,setHover] = useState(null)
   useLayoutEffect(()=>{ latest.current = {layer,state,navigationCamera,inventory,rowsById,tiles,annotations,connections,counts,light,config,onCamera:navigate,onSelection,onSelectionDrag,onSelectionDrop,onMove,onHighlight,onUnlight,onInspect,onSize,onFallback,onZoomLimit,size,drag,rectangle} })
@@ -152,6 +152,33 @@ const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCa
   // picked up a row, a block or a connector starts the rectangle instead, which
   // is the whole of what those modes are for.
   const hitHere=(point,filter)=>hitAtPoint(hits.current,point,{original:!!state.original||!!state.blockContext,marginX:MARGIN_X,filter:hit=>(!filter||filter(hit))&&(!state.blockContext||point.y>=pinnedBottom(layer,state.camera)||layer.fragments.find(f=>f.id===hit.fragmentId)?.pinned)})
+  // What a rectangle from `from` to `to` picks. Worked out the same way while it
+  // is drawn and when it is let go, so what lights up during the drag is exactly
+  // what the release takes.
+  function rectanglePicks(from,to,camera){
+    const columnsOnly=state.mode==='columns'
+    // Screen space, because the names are drawn there and nowhere else: they
+    // have no column of their own to express this in.
+    const box={x1:Math.min(from.x,to.x),x2:Math.max(from.x,to.x),y1:Math.min(from.y,to.y),y2:Math.max(from.y,to.y)}
+    const names=namesInRect((hits.current||[]).filter(h=>h.kind==='label'),box,columnsOnly)
+    const reached=rectEntersCells(layer.fragments.filter(f=>!f.aggregate).map(f=>panelRect(f,camera)),
+      box,state.original?MARGIN_X:0)
+    // Names alone pick those sequences, exactly as clicking each of them
+    // would - so they toggle the same way and light the same gold. Carry the
+    // drag on into the alignment and it is an ordinary region again.
+    if(names.length&&!reached){
+      // A name whose sequence is nowhere on the sheet has no cells to pick, so
+      // it is lit instead. The reader dragged the box over that name and means
+      // that sequence; which block happens to be open is not part of what they
+      // said, and leaving those names out selected some of a rectangle.
+      const picks=[],bare=[]
+      for(const id of names){const own=rowPicks(layer,id);own.length?picks.push(...own):bare.push(id)}
+      return {picks,bare}
+    }
+    const a=layoutPoint(from,camera),b=layoutPoint(to,camera)
+    const drawn=selectRectangle(layer,{x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x)+.001,y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)+.001},columnsOnly,camera)
+    return {picks:drawn.map(r=>({...r,kind:'region'})),bare:[]}
+  }
   function pointerDown(event){
     if(event.button!==0&&event.button!==1)return
     host.current.focus();const point=canvasPoint(event),p=latest.current
@@ -212,17 +239,20 @@ const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCa
         fromConnector:true,camera:{...p.state.camera}}
       event.currentTarget.setPointerCapture(event.pointerId);event.preventDefault();return
     }
-    const selected=state.mode==='pan'&&selectedCellAt(layer,state.selection,layoutPoint(point,state.camera),state.camera)
+    // Picked cells are the handle for dragging them into a layer whatever the
+    // cursor is doing. Selecting no longer drops back to Move view, so in Select
+    // this is the only way to carry a selection anywhere without switching.
+    const selected=selectedCellAt(layer,state.selection,layoutPoint(point,state.camera),state.camera)
     const kind=space.current||event.button===1?'pan':selected?'transfer':hit?.kind==='header'&&grabs?(state.original?'header':'move'):grabs?'pan':'select'
     const fragment=kind==='move'?layer.fragments.find(f=>f.id===hit.fragmentId):null
     const cell=hit?.connection?.rowId||layer.fragments.map(f=>{const r=panelRect(f,state.camera),index=f.rowIds.findIndex((_,i)=>point.y>=r.y+rowSlot(f,i)*ROW_HEIGHT&&point.y<r.y+(rowSlot(f,i)+1)*ROW_HEIGHT);return point.x>=r.x&&point.x<r.x+r.width&&index>=0?f.rowIds[index]:null}).find(Boolean)
-    interaction.current={kind,point,cell,clientX:event.clientX,clientY:event.clientY,camera:{...p.state.camera},fragment,headerId:hit?.fragmentId};event.currentTarget.setPointerCapture(event.pointerId);event.preventDefault()
+    interaction.current={kind,point,cell,armed:!grabs,clientX:event.clientX,clientY:event.clientY,camera:{...p.state.camera},fragment,headerId:hit?.fragmentId};event.currentTarget.setPointerCapture(event.pointerId);event.preventDefault()
   }
   function pointerMove(event){
     const point=canvasPoint(event),current=interaction.current
     if(!current){
       const inside=pickAt(layer,state.selection,layoutPoint(point,state.camera),state.camera)
-      setOverSelection(state.mode==='pan'&&!!inside)
+      setOverSelection(!!inside)
       // The cross counts as part of its own region. On a narrow selection it
       // reaches past the edge, and without this, moving onto it would decide
       // the region was no longer hovered and take the cross away mid-reach.
@@ -265,7 +295,8 @@ const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCa
         setReorder({rowId:current.rowId,...reorderTarget(current,point),y:point.y})}
       return
     }
-    if(current.kind==='select')setRectangle({x:Math.min(current.point.x,point.x),y:state.mode==='columns'?0:Math.min(current.point.y,point.y),width:Math.abs(dx),height:state.mode==='columns'?size.height:Math.abs(dy)})
+    if(current.kind==='select')setRectangle({x:Math.min(current.point.x,point.x),y:state.mode==='columns'?0:Math.min(current.point.y,point.y),width:Math.abs(dx),height:state.mode==='columns'?size.height:Math.abs(dy),
+      ...rectanglePicks(current.point,point,current.camera)})
   }
   function pointerUp(event){
     const current=interaction.current;if(!current)return
@@ -278,7 +309,10 @@ const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCa
     // worth making. Past this the gesture is a drag, and a drag that lands on
     // nothing changes nothing.
     const slop=current.kind==='transfer'?TRANSFER_SLOP:4
-    if(['pan','transfer'].includes(current.kind)&&current.cell&&Math.hypot(event.clientX-current.clientX,event.clientY-current.clientY)<=slop)rowIsLit(state,current.cell)?onUnlight(current.cell):onHighlight(current.cell)
+    // Not from Select, where a press on picked cells is only ever a handle: a
+    // click there lighting the row would be a third thing the same press does.
+    const lights=current.kind==='pan'||current.kind==='transfer'&&!current.armed
+    if(lights&&current.cell&&Math.hypot(event.clientX-current.clientX,event.clientY-current.clientY)<=slop)rowIsLit(state,current.cell)?onUnlight(current.cell):onHighlight(current.cell)
     if(current.kind==='transfer'){
       if(current.started)onSelectionDrop({x:event.clientX,y:event.clientY})
       onSelectionDrag(null)
@@ -303,31 +337,9 @@ const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCa
       if(f&&Math.hypot(point.x-current.point.x,point.y-current.point.y)<4)onSelection(togglePicks(state.selection,[blockPick(f)]))
     }
     if(current.kind==='select'){
-      const columnsOnly=state.mode==='columns'
-      // Screen space, because the names are drawn there and nowhere else: they
-      // have no column of their own to express this in.
-      const box={x1:Math.min(current.point.x,point.x),x2:Math.max(current.point.x,point.x),
-        y1:Math.min(current.point.y,point.y),y2:Math.max(current.point.y,point.y)}
-      const names=namesInRect((hits.current||[]).filter(h=>h.kind==='label'),box,columnsOnly)
-      const reached=rectEntersCells(layer.fragments.filter(f=>!f.aggregate).map(f=>panelRect(f,state.camera)),
-        box,state.original?MARGIN_X:0)
-      // Names alone pick those sequences, exactly as clicking each of them
-      // would - so they toggle the same way and light the same gold. Carry the
-      // drag on into the alignment and it is an ordinary region again.
-      if(names.length&&!reached){
-        // A name whose sequence is nowhere on the sheet has no cells to pick, so
-        // it is lit instead. The reader dragged the box over that name and means
-        // that sequence; which block happens to be open is not part of what they
-        // said, and leaving those names out selected some of a rectangle.
-        const picks=[],bare=[]
-        for(const id of names){const own=rowPicks(layer,id);own.length?picks.push(...own):bare.push(id)}
-        onSelection(togglePicks(state.selection,picks),bare)
-      } else {
-      const a=layoutPoint(current.point,current.camera),b=layoutPoint(point,current.camera)
-      const drawn=selectRectangle(layer,{x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x)+.001,y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)+.001},columnsOnly,current.camera)
       // Regions accumulate, so several can be picked out before moving them.
-      onSelection(togglePicks(state.selection,drawn.map(r=>({...r,kind:'region'}))))
-      }
+      const {picks,bare}=rectanglePicks(current.point,point,current.camera)
+      onSelection(togglePicks(state.selection,picks),bare)
     }
     interaction.current=null;setDrag(null);setRectangle(null);setReorder(null);setOverSelection(false)
   }
@@ -335,6 +347,6 @@ const LayerCanvas = forwardRef(function LayerCanvas({ layer, state, navigationCa
   useEffect(()=>{const cancel=()=>{interaction.current=null;setDrag(null);setRectangle(null);latest.current.onSelectionDrag(null)};window.addEventListener('blur',cancel);return()=>window.removeEventListener('blur',cancel)},[])
   return <div className={`al-canvas ${state.mode==='pan'?'is-pan':'is-select'} ${state.selection.length?'has-selection':''} ${overSelection?'over-selection':''}`} ref={host} tabIndex={0} role="application" aria-label="Alignment panel. Use arrow keys to pan, plus and minus to zoom. Choose rectangle or columns to select. Drag highlighted cells to a sidebar layer or New layer. Drag chunk headers to arrange. Each header has a clipboard to copy FASTA; original source blocks also have a plus to create a layer."
     onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerLeave={()=>{setHover(null);setHoverPick(null)}} onPointerCancel={cancelGesture} onLostPointerCapture={()=>{if(interaction.current)cancelGesture()}}
-    onKeyDown={e=>{if(interaction.current?.kind==='transfer'){if(e.key==='Escape'){e.preventDefault();cancelGesture()}return}if(e.key===' '){space.current=true;e.preventDefault()}if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const plane=planeOf(state.camera);onCamera({...state.camera,x:state.camera.x+(e.key==='ArrowLeft'?-80:e.key==='ArrowRight'?80:0)/plane/state.camera.scale,y:state.camera.y+(e.key==='ArrowUp'?-80:e.key==='ArrowDown'?80:0)/plane})}if(['+','=','-'].includes(e.key)){e.preventDefault();const current=latest.current?.navigationCamera||navigationCamera||state.camera,factor=e.key==='-'?1/1.4:1.4,plane=planeOf(current);if(state.planeZoom){if(panelZoomBlocked(current,factor)){onZoomLimit?.(true);return}onZoomLimit?.(false);navigate(panelZoom(current,factor,{blockScale:blockFitScale(layer,current,size),size}))}else{onZoomLimit?.(false);const scale=clamp(current.scale*factor,Number.EPSILON,24);navigate({...current,scale,x:current.x+(size.width/plane/2-MARGIN_X)*(1/current.scale-1/scale)})}}if(e.key==='Escape'){e.preventDefault();if(state.blockContext){onBlockContext?.(null);return}onSelection([])}}} onKeyUp={e=>{if(e.key===' ')space.current=false}} onBlur={()=>{space.current=false}} />
+    onKeyDown={e=>{if(interaction.current?.kind==='transfer'){if(e.key==='Escape'){e.preventDefault();cancelGesture()}return}if(e.key===' '){space.current=true;e.preventDefault()}if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const plane=planeOf(state.camera);onCamera({...state.camera,x:state.camera.x+(e.key==='ArrowLeft'?-80:e.key==='ArrowRight'?80:0)/plane/state.camera.scale,y:state.camera.y+(e.key==='ArrowUp'?-80:e.key==='ArrowDown'?80:0)/plane})}if(['+','=','-'].includes(e.key)){e.preventDefault();const current=latest.current?.navigationCamera||navigationCamera||state.camera,factor=e.key==='-'?1/1.4:1.4,plane=planeOf(current);if(state.planeZoom){if(panelZoomBlocked(current,factor)){onZoomLimit?.(true);return}onZoomLimit?.(false);navigate(panelZoom(current,factor,{blockScale:blockFitScale(layer,current,size),size}))}else{onZoomLimit?.(false);const scale=clamp(current.scale*factor,Number.EPSILON,24);navigate({...current,scale,x:current.x+(size.width/plane/2-MARGIN_X)*(1/current.scale-1/scale)})}}if(e.key==='Escape'){e.preventDefault();if(state.blockContext){onBlockContext?.(null);return}if(!state.selection.length&&isSelectMode(state.mode)){onMode?.('pan');return}onSelection([])}}} onKeyUp={e=>{if(e.key===' ')space.current=false}} onBlur={()=>{space.current=false}} />
 })
 export default LayerCanvas

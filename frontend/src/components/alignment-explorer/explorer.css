@@ -130,8 +130,8 @@
 .al-selection-bar select { max-width:190px; }
 .al-layer-targets { display:flex; flex-direction:column; gap:9px; }
 .al-canvas.is-pan.has-selection { cursor:default; }
-.al-canvas.is-pan.has-selection.over-selection { cursor:grab; }
-.al-canvas.is-pan.has-selection.over-selection:active { cursor:grabbing; }
+.al-canvas.has-selection.over-selection { cursor:grab; }
+.al-canvas.has-selection.over-selection:active { cursor:grabbing; }
 .al-selection-dim { position:absolute; inset:0; z-index:30; background:rgba(4,10,20,.38); pointer-events:none; }
 .is-selection-dragging .al-layer-targets { position:relative; z-index:31; background:var(--al-panel); border-radius:7px; box-shadow:0 0 0 7px var(--al-panel); }
 .al-new-layer-drop { display:flex; align-items:center; gap:10px; text-align:left; border:1px dashed var(--al-accent)!important; padding:10px!important; }

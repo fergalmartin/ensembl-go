@@ -37,12 +37,18 @@ const HEADER_PAD=6
 // One colour for everything picked out, so a picked block's outline and the name
 // of a picked sequence read as the same act rather than two unrelated marks.
 const PICKED='#edc263'
-// The edge of anything picked, and the wash inside it. A region drawn with
-// Select is the same act as clicking a name or a header - it was told apart in
-// teal, which read as a different kind of mark altogether. The wash is what
-// still separates a picked stretch from a merely lit row, since both now carry
-// the same gold edge.
-const PICKED_EDGE='#f2c766',WASH_ALPHA='33',MARQUEE_WASH='#edc26322',EDGE_SHADOW='#152032'
+// The edge of anything picked. A region drawn with Select is the same act as
+// clicking a name or a header - it was told apart in teal, which read as a
+// different kind of mark altogether. `WASH_ALPHA` is for another layer's
+// provenance overlay only: a pick is no longer washed (see `DIMMED`).
+const PICKED_EDGE='#f2c766',WASH_ALPHA='33',EDGE_SHADOW='#152032'
+// How far what is not picked out fades: the value Sequence View dims by, so the
+// two views read a selection the same way. A pick used to be a gold wash over
+// its bases, and on a sheet whose whole subject is what colour a base is, that
+// turned every base under it a muddier shade than the same base outside it - the
+// picked stretch came out the darkest thing on screen. Dimming everything else
+// leaves the picked bases in exactly their own colours and still sets them apart.
+const DIMMED=0.22
 function niceStep(scale){const raw=80/scale,mag=10**Math.floor(Math.log10(raw));return [1,2,5,10].map(x=>x*mag).find(x=>x>=raw)||mag*10}
 function rowChunks(fragment,rowId){return cellRanges(fragment,rowId)}
 
@@ -119,6 +125,22 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
   // out.
   const lit=litRows(state)
   const anyLit=lit.size>0
+  // Whether anything is picked out at all, and so whether the rest dims. A
+  // rectangle being drawn counts from its first move, with what releasing it
+  // would take: Sequence View does the same, and waiting for the release meant
+  // dragging across an unchanged sheet and only then seeing what was caught -
+  // including that rows with no sequence under the rectangle are not.
+  const previewPicks=selectionRect?.picks||[],previewLit=new Set(selectionRect?.bare||[])
+  const attending=anyLit||state.selection.length>0||!!selectionRect
+  // The stretches each row keeps bright, by fragment and row: built once a
+  // paint, since a pick of a whole file's rows is thousands of ids long and
+  // asking each pick about each row would be that squared.
+  const kept=new Map(),whole=new Set()
+  for(const pick of [...state.selection,...previewPicks]){
+    if(pick.kind==='block'){whole.add(pick.fragmentId);continue}
+    let rows=kept.get(pick.fragmentId);if(!rows)kept.set(pick.fragmentId,rows=new Map())
+    for(const id of pick.rowIds){const spans=rows.get(id);spans?spans.push(pick):rows.set(id,[pick])}
+  }
   const drawLayer=drag?.fragmentId?{...layer,fragments:layer.fragments.map(f=>f.id===drag.fragmentId?{...f,x:drag.x,y:drag.y}:f)}:layer
   const dense=denseOriginal(drawLayer,camera,size,plane),aligned=state.original&&((state.originalRows||'aligned')==='aligned'||drawLayer.fragments.some(f=>f.aggregate))
   const headerBoxes=[],labelBoxes=[],fragmentById=new Map(drawLayer.fragments.map(f=>[f.id,f]))
@@ -154,7 +176,7 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
     // A link that skips blocks is carried by a marker on each block edge rather
     // than a line routed around everything in between.
     if(linkIsBuried(connection,drawnRects,buried))continue
-    ctx.strokeStyle=selected?PICKED_EDGE:light?'#526f91':'#9eb9d9';ctx.lineWidth=hair(selected?3:1.8);ctx.globalAlpha=anyLit&&!selected?0.3:0.95
+    ctx.strokeStyle=selected?PICKED_EDGE:light?'#526f91':'#9eb9d9';ctx.lineWidth=hair(selected?3:1.8);ctx.globalAlpha=attending&&!selected?0.3:0.95
     ctx.beginPath();ctx.moveTo(ax,ay);ctx.bezierCurveTo(ax+reach,ay-arc,bx-reach,by-arc,bx,by);ctx.stroke()
     const points=Array.from({length:17},(_,i)=>{const t=i/16,u=1-t;return {x:u*u*u*ax+3*u*u*t*(ax+reach)+3*u*t*t*(bx-reach)+t*t*t*bx,y:u*u*u*ay+3*u*u*t*(ay-arc)+3*u*t*t*(by-arc)+t*t*t*by}})
     const mx=(ax+bx)/2,my=(ay+by)/2-arc*.75
@@ -206,7 +228,7 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
         const id=f.rowIds[i],y=MARGIN_Y+rowSlot(f,i)*ROW_HEIGHT-camera.y
         if(y+ROW_HEIGHT<0||y>size.height)continue
         const fraction=(f.aggregate.presence?.[id]||0)/f.aggregate.count
-        ctx.fillStyle=lit.has(id)?PICKED_EDGE:light?'#598b9d':'#66a9b6';ctx.globalAlpha=anyLit&&!lit.has(id) ? .35 : .4+.6*fraction
+        ctx.fillStyle=lit.has(id)?PICKED_EDGE:light?'#598b9d':'#66a9b6';ctx.globalAlpha=attending&&!lit.has(id) ? .35 : .4+.6*fraction
         // Thin rows lose their padding and their minimum width in real pixels, so
         // a sheet of them reads as one texture rather than dissolving into it.
         ctx.fillRect(left,y+rowPad,Math.max(1/plane,(right-left)*fraction),ROW_HEIGHT-2*rowPad);ctx.globalAlpha=1
@@ -309,7 +331,6 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
       // it. Taken from the spans rather than assumed: a box on the other one
       // left a sliver of the cells it was meant to cover showing above and below.
       let detailRow=false
-      ctx.globalAlpha=anyLit&&!selected?0.36:1
       ctx.fillStyle=colors.void;ctx.fillRect(r.x,y,w,ROW_HEIGHT)
       for(const [rangeStart,rangeEnd] of ranges){
         const left=Math.max(rangeStart,Math.floor(visibleFrom)),right=Math.min(rangeEnd,Math.ceil(visibleTo))
@@ -435,6 +456,23 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
       if(selected){ctx.strokeStyle=PICKED_EDGE;ctx.lineWidth=hair(1.5);ctx.strokeRect(r.x,y+1,w,ROW_HEIGHT-2)}
       ctx.strokeStyle=colors.border;ctx.globalAlpha=.18;ctx.beginPath();ctx.moveTo(r.x,y+ROW_HEIGHT);ctx.lineTo(r.x+w,y+ROW_HEIGHT);ctx.stroke();ctx.globalAlpha=1
     }
+    // Everything not picked out dims, laid over the finished rows as the ground
+    // at `1 - DIMMED` - which is the same arithmetic as drawing them at `DIMMED`,
+    // without threading an alpha through every painter above. A lit row stays
+    // bright end to end; elsewhere only the stretches a pick covers do.
+    if(attending&&!whole.has(f.id)){
+      const rows=kept.get(f.id)
+      ctx.fillStyle=colors.background;ctx.globalAlpha=1-DIMMED
+      for(let index=0;index<f.rowIds.length;index++){
+        const id=f.rowIds[index],y=r.y+rowSlot(f,index)*ROW_HEIGHT
+        if(y+ROW_HEIGHT<0||y>size.height||lit.has(id)||previewLit.has(id))continue
+        const spans=(rows?.get(id)||[]).map(p=>[r.x+displayColumn(f,p.start)*r.scale,r.x+displayColumn(f,p.end)*r.scale]).sort((a,b)=>a[0]-b[0])
+        let from=r.x
+        for(const [a,z] of spans){if(a>from)ctx.fillRect(from,y,a-from,ROW_HEIGHT);from=Math.max(from,z)}
+        if(from<r.x+w)ctx.fillRect(from,y,r.x+w-from,ROW_HEIGHT)
+      }
+      ctx.globalAlpha=1
+    }
     // Where columns were taken out, said so on the sheet itself.
     //
     // A collapse is the one thing this view does that makes neighbouring
@@ -493,7 +531,15 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
       // region into parts the reader never made.
       const x=r.x+displayColumn(f,selected.start)*r.scale
       const width=(displayColumn(f,selected.end)-displayColumn(f,selected.start))*r.scale
-      for(const id of selected.rowIds){const i=f.rowIds.indexOf(id);if(i<0)continue;const y=r.y+rowSlot(f,i)*ROW_HEIGHT;ctx.fillStyle=PICKED+WASH_ALPHA;ctx.fillRect(x,y,width,ROW_HEIGHT);pickEdge(x,y+1,width,ROW_HEIGHT-2)}
+      // One edge round each run of adjacent rows, so a rectangle reads as the
+      // one rectangle it was rather than a stack of separate boxes. A row with
+      // nothing under the rectangle is not in the pick, and breaks the run: the
+      // edge goes round what was taken, not round the gesture.
+      const lanes=selected.rowIds.map(id=>f.rowIds.indexOf(id)).filter(i=>i>=0).map(i=>rowSlot(f,i)).sort((a,b)=>a-b)
+      for(let i=0;i<lanes.length;){
+        let j=i;while(j+1<lanes.length&&lanes[j+1]===lanes[j]+1)j++
+        pickEdge(x,r.y+lanes[i]*ROW_HEIGHT+1,width,(lanes[j]-lanes[i]+1)*ROW_HEIGHT-2);i=j+1
+      }
       // Pointing at a region offers to drop it. On the region's own top right
       // corner rather than the block's, since several regions can share a block
       // and the one being pointed at is the one that would go.
@@ -697,7 +743,7 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
     if(labelX+width<MARGIN_X||labelX>size.width)continue
     ctx.strokeStyle=selected?PICKED_EDGE:light?'#526f91':'#9eb9d9'
     ctx.lineWidth=hair(selected?2.2:1.5)
-    ctx.globalAlpha=anyLit&&!selected?0.35:0.95
+    ctx.globalAlpha=attending&&!selected?0.35:0.95
     ctx.beginPath();ctx.moveTo(anchor,y);ctx.lineTo(near,y);ctx.stroke()
     ctx.beginPath();ctx.moveTo(near-marker.edge*4,y-4);ctx.lineTo(near,y);ctx.lineTo(near-marker.edge*4,y+4);ctx.stroke()
     ctx.globalAlpha=1
@@ -747,8 +793,9 @@ export function paintLayer(ctx,{layer,camera,size,inventory,rowsById=null,tiles,
     ctx.fillStyle=PICKED;ctx.fillText(label,boxX+7,boxY+4)
     ctx.restore()
   }
-  if(selectionRect){ctx.fillStyle=MARQUEE_WASH;ctx.fillRect(selectionRect.x,selectionRect.y,selectionRect.width,selectionRect.height)
-    pickEdge(selectionRect.x,selectionRect.y,selectionRect.width,selectionRect.height,[5,3])}
+  // Only the outline: what the rectangle holds is already shown by what it
+  // leaves undimmed.
+  if(selectionRect)pickEdge(selectionRect.x,selectionRect.y,selectionRect.width,selectionRect.height,[5,3])
   if(!layer.fragments.length){ctx.fillStyle=colors.muted;ctx.font='14px Lato, sans-serif';ctx.textAlign='center';ctx.fillText('This layer is empty. Move a selection here from another layer.',size.width/2,size.height/2);ctx.textAlign='left'}
   if(ghost){ctx.fillStyle=colors.head;ctx.fillRect(0,0,size.width,34);ctx.fillStyle=layer.color;ctx.font='bold 13px Lato, sans-serif';ctx.fillText(layer.name,16,23)}
 
