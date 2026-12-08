@@ -4360,6 +4360,31 @@
      "title": "IndexRetryRequest",
      "type": "object"
     },
+    "LeafLinkRequest": {
+     "properties": {
+      "collection_id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Collection Id"
+      },
+      "leaf": {
+       "additionalProperties": true,
+       "title": "Leaf",
+       "type": "object"
+      }
+     },
+     "required": [
+      "leaf"
+     ],
+     "title": "LeafLinkRequest",
+     "type": "object"
+    },
     "LinksUpdate": {
      "properties": {
       "content": {
@@ -5579,6 +5604,20 @@
       }
      },
      "title": "RegionRequest",
+     "type": "object"
+    },
+    "ResolveLinksRequest": {
+     "properties": {
+      "leaves": {
+       "items": {
+        "$ref": "#/components/schemas/LeafLinkRequest"
+       },
+       "maxItems": 1000,
+       "title": "Leaves",
+       "type": "array"
+      }
+     },
+     "title": "ResolveLinksRequest",
      "type": "object"
     },
     "SaveAlignmentRequest": {
@@ -14376,6 +14415,46 @@
      ]
     }
    },
+   "/api/gene-trees/resolve-links": {
+    "post": {
+     "description": "Resolve saved leaves against today's genomes, using each leaf's source mapping.\n\nGrafted leaves can come from another collection. Missing collections still\nallow automatic species/identifier matching from the saved leaf metadata.\nLinks are derived data; the saved subtree and its edit history are untouched.",
+     "operationId": "resolve_links_api_gene_trees_resolve_links_post",
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResolveLinksRequest"
+        }
+       }
+      },
+      "required": true
+     },
+     "responses": {
+      "200": {
+       "content": {
+        "application/json": {
+         "schema": {}
+        }
+       },
+       "description": "Successful Response"
+      },
+      "422": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+         }
+        }
+       },
+       "description": "Validation Error"
+      }
+     },
+     "summary": "Resolve Links",
+     "tags": [
+      "Gene Trees"
+     ]
+    }
+   },
    "/api/gene-trees/search": {
     "get": {
      "description": "Every tree context holding a gene, best first.\n\n``prefer`` lists assemblies (the top bar, in order): a symbol is resolved in\nthose genomes first, and trees holding the user's own copy of the gene lead.",
@@ -20389,6 +20468,16 @@
    "response_model": null
   },
   {
+   "async": false,
+   "endpoint": "resolve_links",
+   "methods": [
+    "POST"
+   ],
+   "name": "resolve_links",
+   "path": "/api/gene-trees/resolve-links",
+   "response_model": null
+  },
+  {
    "async": true,
    "endpoint": "neighbourhood",
    "methods": [
@@ -21760,306 +21849,6 @@
   },
   {
    "async": true,
-   "endpoint": "health",
-   "methods": [
-    "GET"
-   ],
-   "name": "health",
-   "path": "/api/health",
-   "response_model": null
-  },
-  {
-   "async": false,
-   "endpoint": "list_local_assemblies",
-   "methods": [
-    "GET"
-   ],
-   "name": "list_local_assemblies",
-   "path": "/api/remote/local-assemblies",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_index_status",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_index_status",
-   "path": "/api/browse/index-status",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_index_retry",
-   "methods": [
-    "POST"
-   ],
-   "name": "browse_index_retry",
-   "path": "/api/browse/index-retry",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_regions",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_regions",
-   "path": "/api/browse/regions",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_genes",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_genes",
-   "path": "/api/browse/genes",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_default_locus",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_default_locus",
-   "path": "/api/browse/default_locus",
-   "response_model": "BrowseDefaultLocus"
-  },
-  {
-   "async": true,
-   "endpoint": "browse_search_gene",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_search_gene",
-   "path": "/api/browse/search_gene",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "resolve_id",
-   "methods": [
-    "GET"
-   ],
-   "name": "resolve_id",
-   "path": "/api/resolve_id",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_transcripts",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_transcripts",
-   "path": "/api/browse/transcripts",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_canonical_transcripts",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_canonical_transcripts",
-   "path": "/api/browse/canonical_transcripts",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_sequence",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_sequence",
-   "path": "/api/browse/sequence",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "feature_explorer_exons_summary",
-   "methods": [
-    "POST"
-   ],
-   "name": "feature_explorer_exons_summary",
-   "path": "/api/feature_explorer/exons/summary",
-   "response_model": "FeatureExplorerExonsSummaryResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "feature_explorer_exons_detail",
-   "methods": [
-    "POST"
-   ],
-   "name": "feature_explorer_exons_detail",
-   "path": "/api/feature_explorer/exons/detail",
-   "response_model": "FeatureExplorerExonsDetailResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "feature_explorer_sequences",
-   "methods": [
-    "POST"
-   ],
-   "name": "feature_explorer_sequences",
-   "path": "/api/feature_explorer/sequences",
-   "response_model": "FeatureExplorerSequencesResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "feature_explorer_proteins",
-   "methods": [
-    "POST"
-   ],
-   "name": "feature_explorer_proteins",
-   "path": "/api/feature_explorer/proteins",
-   "response_model": "FeatureExplorerProteinsResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "feature_explorer_protein_domains",
-   "methods": [
-    "POST"
-   ],
-   "name": "feature_explorer_protein_domains",
-   "path": "/api/feature_explorer/protein_domains",
-   "response_model": "ProteinDomainsResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_resolve",
-   "methods": [
-    "POST"
-   ],
-   "name": "structure_resolve",
-   "path": "/api/structure/resolve",
-   "response_model": "StructureResolveResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_residue_map",
-   "methods": [
-    "POST"
-   ],
-   "name": "structure_residue_map",
-   "path": "/api/structure/residue_map",
-   "response_model": "StructureResidueMapResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_transcripts",
-   "methods": [
-    "POST"
-   ],
-   "name": "structure_transcripts",
-   "path": "/api/structure/transcripts",
-   "response_model": "StructureTranscriptsResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_variants",
-   "methods": [
-    "POST"
-   ],
-   "name": "structure_variants",
-   "path": "/api/structure/variants",
-   "response_model": "StructureVariantsResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_mapping_status",
-   "methods": [
-    "GET"
-   ],
-   "name": "structure_mapping_status",
-   "path": "/api/structure/mapping",
-   "response_model": "StructureMappingStatusResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_mapping_import",
-   "methods": [
-    "POST"
-   ],
-   "name": "structure_mapping_import",
-   "path": "/api/structure/mapping/import",
-   "response_model": "StructureMappingStatusResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_mapping_clear",
-   "methods": [
-    "POST"
-   ],
-   "name": "structure_mapping_clear",
-   "path": "/api/structure/mapping/clear",
-   "response_model": "StructureMappingStatusResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "structure_viewer_page",
-   "methods": [
-    "GET"
-   ],
-   "name": "structure_viewer_page",
-   "path": "/structure/viewer",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "structure_viewer_asset",
-   "methods": [
-    "GET"
-   ],
-   "name": "structure_viewer_asset",
-   "path": "/structure/assets/{filename}",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "structure_model_file",
-   "methods": [
-    "GET"
-   ],
-   "name": "structure_model_file",
-   "path": "/structure/model/{accession}",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_bigwig_zone_scale",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_bigwig_zone_scale",
-   "path": "/api/browse/bigwig/zone_scale",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_bigwig_zone_scale_shared",
-   "methods": [
-    "POST"
-   ],
-   "name": "browse_bigwig_zone_scale_shared",
-   "path": "/api/browse/bigwig/zone_scale",
-   "response_model": null
-  },
-  {
-   "async": true,
-   "endpoint": "browse_bigwig",
-   "methods": [
-    "GET"
-   ],
-   "name": "browse_bigwig",
-   "path": "/api/browse/bigwig",
-   "response_model": null
-  },
-  {
-   "async": true,
    "endpoint": "sv_catalog",
    "methods": [
     "GET"
@@ -22170,36 +21959,6 @@
   },
   {
    "async": true,
-   "endpoint": "transcript_sequences",
-   "methods": [
-    "POST"
-   ],
-   "name": "transcript_sequences",
-   "path": "/api/feature_explorer/transcript_sequences",
-   "response_model": "TranscriptSequencesResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "export_sequences",
-   "methods": [
-    "POST"
-   ],
-   "name": "export_sequences",
-   "path": "/api/feature_explorer/export",
-   "response_model": "ExportSequencesResponse"
-  },
-  {
-   "async": true,
-   "endpoint": "save_export_file",
-   "methods": [
-    "POST"
-   ],
-   "name": "save_export_file",
-   "path": "/api/exports/save",
-   "response_model": "SaveExportResponse"
-  },
-  {
-   "async": true,
    "endpoint": "browse_vcf_tiles",
    "methods": [
     "POST"
@@ -22226,6 +21985,46 @@
    ],
    "name": "browse_vcf",
    "path": "/api/browse/vcf",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_bigwig_zone_scale",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_bigwig_zone_scale",
+   "path": "/api/browse/bigwig/zone_scale",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_bigwig_zone_scale_shared",
+   "methods": [
+    "POST"
+   ],
+   "name": "browse_bigwig_zone_scale_shared",
+   "path": "/api/browse/bigwig/zone_scale",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_bigwig",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_bigwig",
+   "path": "/api/browse/bigwig",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_bigwig_batch",
+   "methods": [
+    "POST"
+   ],
+   "name": "browse_bigwig_batch",
+   "path": "/api/browse/bigwig_batch",
    "response_model": null
   },
   {
@@ -22260,6 +22059,16 @@
   },
   {
    "async": true,
+   "endpoint": "browse_long_reads",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_long_reads",
+   "path": "/api/browse/long_reads",
+   "response_model": null
+  },
+  {
+   "async": true,
    "endpoint": "browse_splice_junctions",
    "methods": [
     "GET"
@@ -22280,22 +22089,302 @@
   },
   {
    "async": true,
-   "endpoint": "browse_long_reads",
+   "endpoint": "structure_resolve",
+   "methods": [
+    "POST"
+   ],
+   "name": "structure_resolve",
+   "path": "/api/structure/resolve",
+   "response_model": "StructureResolveResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_residue_map",
+   "methods": [
+    "POST"
+   ],
+   "name": "structure_residue_map",
+   "path": "/api/structure/residue_map",
+   "response_model": "StructureResidueMapResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_transcripts",
+   "methods": [
+    "POST"
+   ],
+   "name": "structure_transcripts",
+   "path": "/api/structure/transcripts",
+   "response_model": "StructureTranscriptsResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_variants",
+   "methods": [
+    "POST"
+   ],
+   "name": "structure_variants",
+   "path": "/api/structure/variants",
+   "response_model": "StructureVariantsResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_mapping_status",
    "methods": [
     "GET"
    ],
-   "name": "browse_long_reads",
-   "path": "/api/browse/long_reads",
+   "name": "structure_mapping_status",
+   "path": "/api/structure/mapping",
+   "response_model": "StructureMappingStatusResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_mapping_import",
+   "methods": [
+    "POST"
+   ],
+   "name": "structure_mapping_import",
+   "path": "/api/structure/mapping/import",
+   "response_model": "StructureMappingStatusResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_mapping_clear",
+   "methods": [
+    "POST"
+   ],
+   "name": "structure_mapping_clear",
+   "path": "/api/structure/mapping/clear",
+   "response_model": "StructureMappingStatusResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "structure_viewer_page",
+   "methods": [
+    "GET"
+   ],
+   "name": "structure_viewer_page",
+   "path": "/structure/viewer",
    "response_model": null
   },
   {
    "async": true,
-   "endpoint": "browse_bigwig_batch",
+   "endpoint": "structure_viewer_asset",
+   "methods": [
+    "GET"
+   ],
+   "name": "structure_viewer_asset",
+   "path": "/structure/assets/{filename}",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "structure_model_file",
+   "methods": [
+    "GET"
+   ],
+   "name": "structure_model_file",
+   "path": "/structure/model/{accession}",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "transcript_sequences",
    "methods": [
     "POST"
    ],
-   "name": "browse_bigwig_batch",
-   "path": "/api/browse/bigwig_batch",
+   "name": "transcript_sequences",
+   "path": "/api/feature_explorer/transcript_sequences",
+   "response_model": "TranscriptSequencesResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "export_sequences",
+   "methods": [
+    "POST"
+   ],
+   "name": "export_sequences",
+   "path": "/api/feature_explorer/export",
+   "response_model": "ExportSequencesResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "save_export_file",
+   "methods": [
+    "POST"
+   ],
+   "name": "save_export_file",
+   "path": "/api/exports/save",
+   "response_model": "SaveExportResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "feature_explorer_exons_summary",
+   "methods": [
+    "POST"
+   ],
+   "name": "feature_explorer_exons_summary",
+   "path": "/api/feature_explorer/exons/summary",
+   "response_model": "FeatureExplorerExonsSummaryResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "feature_explorer_exons_detail",
+   "methods": [
+    "POST"
+   ],
+   "name": "feature_explorer_exons_detail",
+   "path": "/api/feature_explorer/exons/detail",
+   "response_model": "FeatureExplorerExonsDetailResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "feature_explorer_sequences",
+   "methods": [
+    "POST"
+   ],
+   "name": "feature_explorer_sequences",
+   "path": "/api/feature_explorer/sequences",
+   "response_model": "FeatureExplorerSequencesResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "feature_explorer_proteins",
+   "methods": [
+    "POST"
+   ],
+   "name": "feature_explorer_proteins",
+   "path": "/api/feature_explorer/proteins",
+   "response_model": "FeatureExplorerProteinsResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "feature_explorer_protein_domains",
+   "methods": [
+    "POST"
+   ],
+   "name": "feature_explorer_protein_domains",
+   "path": "/api/feature_explorer/protein_domains",
+   "response_model": "ProteinDomainsResponse"
+  },
+  {
+   "async": true,
+   "endpoint": "browse_index_status",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_index_status",
+   "path": "/api/browse/index-status",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_index_retry",
+   "methods": [
+    "POST"
+   ],
+   "name": "browse_index_retry",
+   "path": "/api/browse/index-retry",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_regions",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_regions",
+   "path": "/api/browse/regions",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_genes",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_genes",
+   "path": "/api/browse/genes",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_default_locus",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_default_locus",
+   "path": "/api/browse/default_locus",
+   "response_model": "BrowseDefaultLocus"
+  },
+  {
+   "async": true,
+   "endpoint": "browse_search_gene",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_search_gene",
+   "path": "/api/browse/search_gene",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "resolve_id",
+   "methods": [
+    "GET"
+   ],
+   "name": "resolve_id",
+   "path": "/api/resolve_id",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_transcripts",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_transcripts",
+   "path": "/api/browse/transcripts",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_canonical_transcripts",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_canonical_transcripts",
+   "path": "/api/browse/canonical_transcripts",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "browse_sequence",
+   "methods": [
+    "GET"
+   ],
+   "name": "browse_sequence",
+   "path": "/api/browse/sequence",
+   "response_model": null
+  },
+  {
+   "async": true,
+   "endpoint": "health",
+   "methods": [
+    "GET"
+   ],
+   "name": "health",
+   "path": "/api/health",
+   "response_model": null
+  },
+  {
+   "async": false,
+   "endpoint": "list_local_assemblies",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_local_assemblies",
+   "path": "/api/remote/local-assemblies",
    "response_model": null
   }
  ]

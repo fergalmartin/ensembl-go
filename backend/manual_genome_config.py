@@ -4,12 +4,16 @@ The document describes any genome the Genome Selector knows about — downloaded
 manually added, or previously imported — with enough metadata and enough file
 paths to reproduce the selector row exactly when the files are already present.
 
-Two format names are accepted on read:
+Three format names are accepted on read:
 
-``ensembl-local-genomes`` (version 2)
+``ensembl-go-genomes`` (version 2)
     The current shape. Carries full identity (provider, species key, assembly
     name, dataset release, display names) and every file type in
     :data:`BUNDLE_FILE_TYPES`.
+
+``ensembl-local-genomes`` (version 2)
+    The same shape under the application's former name. Still readable, so
+    documents saved before the rename keep loading; never written.
 
 ``ensembl-local-manual-genomes`` (version 1)
     The original manual-only shape: species, assembly, accession and the three
@@ -34,9 +38,11 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
-FORMAT = "ensembl-local-genomes"
+FORMAT = "ensembl-go-genomes"
+# Both older names come from before the rename to Ensembl Go and are read only.
+PRE_RENAME_FORMAT = "ensembl-local-genomes"
 LEGACY_FORMAT = "ensembl-local-manual-genomes"
-SUPPORTED_FORMATS = frozenset({FORMAT, LEGACY_FORMAT})
+SUPPORTED_FORMATS = frozenset({FORMAT, PRE_RENAME_FORMAT, LEGACY_FORMAT})
 
 VERSION = 2
 SUPPORTED_VERSIONS = frozenset({1, 2})

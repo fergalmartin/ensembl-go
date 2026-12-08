@@ -16,6 +16,7 @@ import pysam
 import requests
 from Bio.Seq import Seq
 from annotation.cooperative import CooperativeYielder
+from removal_rules import STATS_FASTA_TMP_DIR
 from genome_identity import (
     annotation_name_stem,
     genome_key as provider_aware_genome_key,
@@ -314,7 +315,7 @@ def ensure_pysam_fasta_path(fasta_path: str) -> str:
             if use_fallback:
                 digest_seed = f"{src}:{src_stat.st_size if src_stat else 0}:{src_stat.st_mtime_ns if src_stat else 0}"
                 digest = hashlib.sha1(digest_seed.encode("utf-8")).hexdigest()
-                cache_dir = Path("/tmp/ensembl_local_stats_fasta")
+                cache_dir = STATS_FASTA_TMP_DIR
                 cache_dir.mkdir(parents=True, exist_ok=True)
                 target = cache_dir / f"{digest}_{plain.name}"
 

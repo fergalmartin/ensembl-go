@@ -68,7 +68,7 @@ class StructureTokenTests(unittest.TestCase):
     def test_the_header_token_is_not_accepted_on_the_viewer_prefix(self):
         with patch.object(app_state, "API_TOKEN", "secret"):
             response = asyncio.run(call_middleware(
-                request("/structure/viewer", headers={"x-ensembl-local-token": "secret"})
+                request("/structure/viewer", headers={"x-ensembl-go-token": "secret"})
             ))
             self.assertEqual(response.status_code, 401)
 

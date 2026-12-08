@@ -11,6 +11,7 @@ from annotation import prepare_annotation  # noqa: E402
 from manual_genome_config import (  # noqa: E402
     FORMAT,
     LEGACY_FORMAT,
+    PRE_RENAME_FORMAT,
     VERSION,
     parse_manual_genome_config,
     save_manual_genome_config,
@@ -149,6 +150,20 @@ class ManualGenomeConfigTests(unittest.TestCase):
         document = json.loads(destination.read_text(encoding="utf-8"))
         self.assertEqual(document["genomes"][0]["files"]["fasta"], "local.fa")
         self.assertEqual(parse_manual_genome_config(str(destination))["valid_count"], 1)
+
+    def test_documents_saved_under_the_former_name_are_still_accepted(self):
+        path = self._write({
+            "format": PRE_RENAME_FORMAT,
+            "version": VERSION,
+            "genomes": [{
+                "species": "Test species",
+                "assembly": "test1",
+                "files": {"fasta": self.fasta.name},
+            }],
+        })
+        result = parse_manual_genome_config(str(path))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["valid_count"], 1)
 
     def test_version_1_documents_are_still_accepted(self):
         path = self._write({

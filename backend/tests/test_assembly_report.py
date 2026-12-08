@@ -24,8 +24,7 @@ from assembly_report import (  # noqa: E402
     split_gca_accession,
 )
 from download_manager import (  # noqa: E402
-    ENSEMBL_SPECIES_CATALOG_LEGACY_URL,
-    ENSEMBL_SPECIES_CATALOG_NEW_URL,
+    ENSEMBL_SPECIES_CATALOG_URL,
     DownloadManager,
     DownloadTask,
 )
@@ -655,7 +654,7 @@ class DownloadManagerMetadataTests(unittest.TestCase):
         self.assertEqual(status["current_catalog_format"], "legacy_or_unknown")
         self.assertTrue(status["catalog_warnings"])
 
-    def test_remote_catalog_prefers_new_structure_url(self):
+    def test_remote_catalog_uses_species_json_url(self):
         payload = {"last_updated": "2026-06-25T00:00:00", "species": {}}
         calls = []
 
@@ -678,31 +677,7 @@ class DownloadManagerMetadataTests(unittest.TestCase):
                     patch.object(manager, "refresh_species_name_policy"):
                 manager.refresh_catalog(force=True)
 
-        self.assertEqual(calls, [ENSEMBL_SPECIES_CATALOG_NEW_URL])
-
-    def test_remote_catalog_falls_back_to_legacy_only_when_new_is_missing(self):
-        payload = {"last_updated": "2026-06-04T00:00:00", "species": {}}
-        calls = []
-
-        def fake_get(url, timeout=20):
-            del timeout
-            calls.append(url)
-            if url == ENSEMBL_SPECIES_CATALOG_NEW_URL:
-                return _FakeJsonResponse({}, status_code=404, url=url)
-            return _FakeJsonResponse(payload, url=url)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            root = Path(tmpdir)
-            species_json = root / "species.json"
-            species_json.write_text(json.dumps({"species": {}}), encoding="utf-8")
-            manager = DownloadManager(species_json, cache_dir=root / "cache")
-            with patch("download_manager.requests.get", side_effect=fake_get), \
-                    patch.object(manager, "refresh_species_name_policy"):
-                status = manager.refresh_catalog(force=True)
-
-        self.assertEqual(calls, [ENSEMBL_SPECIES_CATALOG_NEW_URL, ENSEMBL_SPECIES_CATALOG_LEGACY_URL])
-        self.assertEqual(status["current_catalog_url"], ENSEMBL_SPECIES_CATALOG_LEGACY_URL)
-        self.assertEqual(status["current_catalog_source"], "remote_url_fallback")
+        self.assertEqual(calls, [ENSEMBL_SPECIES_CATALOG_URL])
 
     def test_remote_catalog_explicit_url_override_wins(self):
         payload = {"last_updated": "2026-06-25T00:00:00", "species": {}}

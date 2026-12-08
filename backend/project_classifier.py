@@ -85,7 +85,7 @@ def _fetch_text(url: str, timeout: float = 20.0) -> str:
     response = requests.get(
         url,
         timeout=timeout,
-        headers={"User-Agent": "ensembl-local-project-classifier/1.0"},
+        headers={"User-Agent": "ensembl-go-project-classifier/1.0"},
     )
     response.raise_for_status()
     return response.text

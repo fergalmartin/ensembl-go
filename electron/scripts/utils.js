@@ -80,7 +80,7 @@ function findOnPath(commandNames) {
 }
 
 function resolvePythonCommand() {
-  const override = process.env.ENSEMBL_LOCAL_PYTHON;
+  const override = process.env.ENSEMBL_GO_PYTHON;
   const candidates = override
     ? [{ command: override, args: [] }]
     : process.platform === 'win32'
@@ -106,8 +106,8 @@ function resolvePythonCommand() {
 
   fail(
     process.platform === 'win32'
-      ? 'Python 3 is required. Install it and ensure `py -3`, `python`, or `ENSEMBL_LOCAL_PYTHON` is available.'
-      : 'Python 3 is required. Install it and ensure `python3`, `python`, or `ENSEMBL_LOCAL_PYTHON` is available.'
+      ? 'Python 3 is required. Install it and ensure `py -3`, `python`, or `ENSEMBL_GO_PYTHON` is available.'
+      : 'Python 3 is required. Install it and ensure `python3`, `python`, or `ENSEMBL_GO_PYTHON` is available.'
   );
 }
 

@@ -12,7 +12,7 @@ from download_manager import DownloadManager  # noqa: E402
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate the Ensembl Local species display-name policy.")
+    parser = argparse.ArgumentParser(description="Generate the Ensembl Go species display-name policy.")
     parser.add_argument(
         "--catalog",
         default=str(ROOT / "cache" / "remote_species_catalog.json"),

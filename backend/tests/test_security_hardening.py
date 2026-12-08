@@ -49,7 +49,7 @@ class BackendSecurityMiddlewareTests(unittest.TestCase):
             self.assertEqual(
                 asyncio.run(
                     self._call_middleware(
-                        self._request("/api/config", headers={"x-ensembl-local-token": "wrong"})
+                        self._request("/api/config", headers={"x-ensembl-go-token": "wrong"})
                     )
                 ).status_code,
                 401,
@@ -57,7 +57,7 @@ class BackendSecurityMiddlewareTests(unittest.TestCase):
             self.assertEqual(
                 asyncio.run(
                     self._call_middleware(
-                        self._request("/api/config", headers={"x-ensembl-local-token": "secret"})
+                        self._request("/api/config", headers={"x-ensembl-go-token": "secret"})
                     )
                 ).status_code,
                 200,
@@ -69,18 +69,18 @@ class BackendSecurityMiddlewareTests(unittest.TestCase):
                 self._call_middleware(
                     self._request(
                         "/api/config",
-                        headers={"origin": "https://example.org", "x-ensembl-local-token": "secret"},
+                        headers={"origin": "https://example.org", "x-ensembl-go-token": "secret"},
                     )
                 )
             )
             self.assertEqual(response.status_code, 403)
 
     def test_non_loopback_bind_requires_explicit_opt_in(self):
-        with patch.dict(os.environ, {"ENSEMBL_LOCAL_ALLOW_NON_LOOPBACK": ""}):
+        with patch.dict(os.environ, {"ENSEMBL_GO_ALLOW_NON_LOOPBACK": ""}):
             with self.assertRaises(SystemExit):
                 validate_backend_bind_host("0.0.0.0")
 
-        with patch.dict(os.environ, {"ENSEMBL_LOCAL_ALLOW_NON_LOOPBACK": "1"}):
+        with patch.dict(os.environ, {"ENSEMBL_GO_ALLOW_NON_LOOPBACK": "1"}):
             self.assertEqual(validate_backend_bind_host("0.0.0.0"), "0.0.0.0")
 
 
