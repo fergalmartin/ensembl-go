@@ -9,9 +9,9 @@ Electron and talks to the local FastAPI backend on `127.0.0.1`.
   `VITE_BACKEND_URL`, then `http://127.0.0.1:8000`.
 - Electron also provides a per-launch API token. `src/backendRuntime.js`
   installs a fetch wrapper and exports `apiFetch()` so requests to `/api/**` carry
-  `X-Ensembl-Local-Token` automatically.
+  `X-Ensembl-Go-Token` automatically.
 - Browser-only development still works without a token when the backend is
-  launched without `ENSEMBL_LOCAL_API_TOKEN`.
+  launched without `ENSEMBL_GO_API_TOKEN`.
 
 ## Development
 

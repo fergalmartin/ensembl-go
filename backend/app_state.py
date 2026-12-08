@@ -14,8 +14,8 @@ from download_manager import DownloadManager
 download_manager = DownloadManager(app_paths.SPECIES_JSON_PATH, cache_dir=app_paths.CACHE_DIR)
 
 
-API_TOKEN = os.environ.get("ENSEMBL_LOCAL_API_TOKEN", "").strip()
-API_TOKEN_HEADER = "x-ensembl-local-token"
+API_TOKEN = os.environ.get("ENSEMBL_GO_API_TOKEN", "").strip()
+API_TOKEN_HEADER = "x-ensembl-go-token"
 # Routes serving the sandboxed 3D structure viewer. Kept off /api because these
 # are framed navigations and third-party subresource fetches rather than calls
 # the app's own fetch wrapper makes; see enforce_local_origin.

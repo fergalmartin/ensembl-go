@@ -187,7 +187,7 @@ test('a genome with no local FASTA is reported rather than exported silently', (
 
 const parseResult = {
     path: '/data/genomes.json',
-    format: 'ensembl-local-genomes',
+    format: 'ensembl-go-genomes',
     version: 2,
     playlists: [{ name: 'Primate references' }],
     entries: [

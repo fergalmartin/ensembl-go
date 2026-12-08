@@ -39,8 +39,9 @@ from taxonomy_classifier import TaxonomyLineageClassifier
 logger = logging.getLogger(__name__)
 
 ENSEMBL_FTP_BASE = "https://ftp.ebi.ac.uk/pub/ensemblorganisms/"
-ENSEMBL_SPECIES_CATALOG_NEW_URL = ENSEMBL_FTP_BASE + "species.new_ftp_structure.json"
-ENSEMBL_SPECIES_CATALOG_LEGACY_URL = ENSEMBL_FTP_BASE + "species.json"
+# Ensembl retired species.new_ftp_structure.json; species.json now carries the
+# accession-sharded FTP paths that _detect_catalog_format expects.
+ENSEMBL_SPECIES_CATALOG_URL = ENSEMBL_FTP_BASE + "species.json"
 ENSEMBL_NEW_FTP_PATH_RE = re.compile(r"^GC[AF]/\d{3}/\d{3}/\d{3}/\d+/")
 NCBI_DATASETS_API_BASE = "https://api.ncbi.nlm.nih.gov/datasets/v2"
 NCBI_DATASETS_API_HOST = "api.ncbi.nlm.nih.gov"
@@ -1087,11 +1088,11 @@ class DownloadManager:
             fallback_artifact_path=DEFAULT_PROJECT_ARTIFACT_PATH,
         )
         self.project_classification_status: Dict[str, Any] = {}
-        explicit_catalog_url = str(catalog_source_url or os.environ.get("ENSEMBL_LOCAL_SPECIES_JSON_URL") or "").strip()
+        explicit_catalog_url = str(catalog_source_url or os.environ.get("ENSEMBL_GO_SPECIES_JSON_URL") or "").strip()
         if explicit_catalog_url:
             self.catalog_source_urls = [explicit_catalog_url]
         else:
-            self.catalog_source_urls = [ENSEMBL_SPECIES_CATALOG_NEW_URL, ENSEMBL_SPECIES_CATALOG_LEGACY_URL]
+            self.catalog_source_urls = [ENSEMBL_SPECIES_CATALOG_URL]
         self.catalog_source_url = self.catalog_source_urls[0] if self.catalog_source_urls else None
         self.catalog_payload: Dict[str, Any] = {}
         self.catalog_last_updated: str = ""
@@ -1438,20 +1439,8 @@ class DownloadManager:
         if not urls:
             raise ValueError("No remote species catalogue URLs configured")
 
-        last_error: Optional[Exception] = None
-        for index, url in enumerate(urls):
-            try:
-                source_kind = "remote_url" if index == 0 else "remote_url_fallback"
-                return self._load_catalog_payload_from_url(url), url, source_kind
-            except requests.HTTPError as exc:
-                last_error = exc
-                status_code = int(getattr(getattr(exc, "response", None), "status_code", 0) or 0)
-                if index == 0 and status_code == 404 and len(urls) > 1:
-                    continue
-                raise
-        if last_error:
-            raise last_error
-        raise ValueError("No remote species catalogue URLs configured")
+        url = urls[0]
+        return self._load_catalog_payload_from_url(url), url, "remote_url"
 
     def _set_catalog_payload(self, payload: Dict[str, Any], source_kind: str, source_locator: str = ""):
         self.catalog_payload = json.loads(json.dumps(payload))
@@ -3254,7 +3243,7 @@ class DownloadManager:
         )
 
     def _ncbi_api_delay_seconds(self) -> float:
-        raw = os.environ.get("ENSEMBL_LOCAL_NCBI_API_DELAY_SECONDS", "")
+        raw = os.environ.get("ENSEMBL_GO_NCBI_API_DELAY_SECONDS", "")
         try:
             return max(0.0, float(raw)) if raw.strip() else NCBI_API_DEFAULT_DELAY_SECONDS
         except ValueError:
@@ -3301,7 +3290,7 @@ class DownloadManager:
                     pass
 
             try:
-                max_download_bytes = int(os.environ.get("ENSEMBL_LOCAL_MAX_DOWNLOAD_BYTES", str(25 * 1024 * 1024 * 1024)))
+                max_download_bytes = int(os.environ.get("ENSEMBL_GO_MAX_DOWNLOAD_BYTES", str(25 * 1024 * 1024 * 1024)))
             except ValueError:
                 max_download_bytes = 25 * 1024 * 1024 * 1024
             try:

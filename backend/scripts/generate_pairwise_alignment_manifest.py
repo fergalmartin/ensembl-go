@@ -24,7 +24,7 @@ DEFAULT_FTP_URL = (
     "https://ftp.ensembl.org/pub/release-116/maf/ensembl-compara/pairwise_alignments/"
 )
 DEFAULT_CATALOG_PATH = BACKEND_ROOT / "cache" / "remote_species_catalog.json"
-DEFAULT_CATALOG_URL = "https://ftp.ebi.ac.uk/pub/ensemblorganisms/species.new_ftp_structure.json"
+DEFAULT_CATALOG_URL = "https://ftp.ebi.ac.uk/pub/ensemblorganisms/species.json"
 NCBI_DATASET_REPORT_URL = "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/dataset_report"
 ROW_SIDE_FIELDS = [
     "species_name",

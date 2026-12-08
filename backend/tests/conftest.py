@@ -18,7 +18,6 @@ import pytest
 
 _ISOLATED_USER_DATA_DIR = Path(tempfile.mkdtemp(prefix="ensembl-go-tests-"))
 os.environ["ENSEMBL_GO_USER_DATA_DIR"] = str(_ISOLATED_USER_DATA_DIR)
-os.environ.pop("ENSEMBL_LOCAL_USER_DATA_DIR", None)
 
 
 @pytest.fixture(scope="session", autouse=True)

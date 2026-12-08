@@ -148,7 +148,7 @@ backend prefers port 8000 and picks another free loopback port if 8000 is taken.
 
 - The backend binds to `127.0.0.1` by default.
 - `/api/health` responds without a token.
-- `/api/config` returns 401 when `ENSEMBL_LOCAL_API_TOKEN` is set and the token
+- `/api/config` returns 401 when `ENSEMBL_GO_API_TOKEN` is set and the token
   header is missing.
 - Remote genome downloads and Track Hub imports reject non-HTTPS/private-host
   URLs.
@@ -287,9 +287,9 @@ npm --prefix electron run verify:linux-backend
 
 In Docker, copy the artifacts out with
 `cp -r --no-preserve=ownership electron/dist/. /output/` before exiting. The
-running application's catalogue URL is separate: it already tries both catalogue
-URLs and accepts `ENSEMBL_LOCAL_SPECIES_JSON_URL`, which does not affect the
-build-time refresh.
+running application fetches the catalogue separately: it uses the same
+`species.json` URL unless `ENSEMBL_GO_SPECIES_JSON_URL` is set, and that
+variable does not affect the build-time refresh.
 
 ### Installing a test build
 
@@ -357,7 +357,7 @@ source, copies it into the distro's native filesystem under
 ### Build
 
 On a Windows machine, install Node.js `20.19` or newer. `dist:win` also needs a
-Windows Python 3 (`py -3`, `python`, or `ENSEMBL_LOCAL_PYTHON`) for the
+Windows Python 3 (`py -3`, `python`, or `ENSEMBL_GO_PYTHON`) for the
 [species grouping refresh](#species-grouping-artifacts); `dist:win:dir` does not.
 From PowerShell at the repository root:
 

@@ -29,7 +29,7 @@ ANNOTATION_SIDECAR_SUFFIXES = (".tbi", ".csi")
 CONVERTED_ANNOTATION_RE = re.compile(r"\.ensembl\.gff3(\.(?:gz|bgz))?$", re.IGNORECASE)
 CONVERTED_PRAGMA = "#!ensembl-go-converted"
 STATS_SUFFIX = ".stats.v1.json"
-STATS_FASTA_TMP_DIR = Path("/tmp/ensembl_local_stats_fasta")
+STATS_FASTA_TMP_DIR = Path("/tmp/ensembl_go_stats_fasta")
 
 # Never a candidate, whatever a rule claims.
 _FORBIDDEN_ROOTS = {Path("/"), Path("/usr"), Path("/etc"), Path("/var"), Path("/System"), Path("/bin")}

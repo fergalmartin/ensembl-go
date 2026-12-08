@@ -14,11 +14,11 @@ let appIsQuitting = false;
 
 let BACKEND_PORT = 8000;
 const BACKEND_HOST = '127.0.0.1';
-let DEFAULT_API_BASE = process.env.ENSEMBL_LOCAL_BACKEND_URL || `http://${BACKEND_HOST}:${BACKEND_PORT}`;
+let DEFAULT_API_BASE = process.env.ENSEMBL_GO_BACKEND_URL || `http://${BACKEND_HOST}:${BACKEND_PORT}`;
 // Identifies this run of the app to the page. The page resumes where the reader was
 // after a reload within the same launch, and starts fresh after a relaunch.
 const LAUNCH_ID = crypto.randomUUID();
-const LOCAL_API_TOKEN = process.env.ENSEMBL_LOCAL_API_TOKEN || crypto.randomBytes(32).toString('hex');
+const LOCAL_API_TOKEN = process.env.ENSEMBL_GO_API_TOKEN || crypto.randomBytes(32).toString('hex');
 const REQUIRED_WSL_MODULES = [
   'fastapi',
   'uvicorn',
@@ -78,7 +78,7 @@ async function findAvailableBackendPort(preferredPort = 8000) {
 }
 
 async function configureManagedBackendEndpoint() {
-  if (process.env.ENSEMBL_LOCAL_BACKEND_URL || shouldSkipBackend) {
+  if (process.env.ENSEMBL_GO_BACKEND_URL || shouldSkipBackend) {
     return;
   }
 
@@ -125,8 +125,8 @@ function findCommandOnPath(candidates) {
 }
 
 function getPythonLaunchConfig() {
-  if (process.env.ENSEMBL_LOCAL_PYTHON) {
-    return { command: process.env.ENSEMBL_LOCAL_PYTHON, args: [] };
+  if (process.env.ENSEMBL_GO_PYTHON) {
+    return { command: process.env.ENSEMBL_GO_PYTHON, args: [] };
   }
 
   if (process.platform === 'win32') {
@@ -155,8 +155,8 @@ function getBundledMafftEnv(mafftRoot) {
     const executablePath = path.join(mafftRoot, 'bin', executableName);
     if (pathExists(executablePath)) {
       return {
-        ENSEMBL_LOCAL_MAFFT_PATH: executablePath,
-        ENSEMBL_LOCAL_MAFFT_BINARIES: path.join(mafftRoot, 'libexec', 'mafft'),
+        ENSEMBL_GO_MAFFT_PATH: executablePath,
+        ENSEMBL_GO_MAFFT_BINARIES: path.join(mafftRoot, 'libexec', 'mafft'),
       };
     }
   }
@@ -179,7 +179,7 @@ function getNativeBackendLaunchConfig() {
       ],
       env: {
         ...process.env,
-        ENSEMBL_LOCAL_API_TOKEN: LOCAL_API_TOKEN,
+        ENSEMBL_GO_API_TOKEN: LOCAL_API_TOKEN,
         ENSEMBL_GO_USER_DATA_DIR: app.getPath('userData'),
       },
       mode: 'native',
@@ -195,7 +195,7 @@ function getNativeBackendLaunchConfig() {
     args: ['--port', BACKEND_PORT.toString(), '--host', BACKEND_HOST],
     env: {
       ...process.env,
-      ENSEMBL_LOCAL_API_TOKEN: LOCAL_API_TOKEN,
+      ENSEMBL_GO_API_TOKEN: LOCAL_API_TOKEN,
       ENSEMBL_GO_USER_DATA_DIR: app.getPath('userData'),
       ...getBundledMafftEnv(mafftRoot),
     },
@@ -289,16 +289,16 @@ function decodeCapturedOutput(chunks) {
 }
 
 function getDefaultWslPythonCommand() {
-  return sanitizeSpawnArgument(process.env.ENSEMBL_LOCAL_WSL_PYTHON);
+  return sanitizeSpawnArgument(process.env.ENSEMBL_GO_WSL_PYTHON);
 }
 
 function createEmptyDiagnostics() {
   return {
     backendUrlOverride: {
-      ok: Boolean(process.env.ENSEMBL_LOCAL_BACKEND_URL),
-      value: process.env.ENSEMBL_LOCAL_BACKEND_URL || '',
-      details: process.env.ENSEMBL_LOCAL_BACKEND_URL
-        ? 'Using ENSEMBL_LOCAL_BACKEND_URL. WSL auto-launch is disabled until that backend responds.'
+      ok: Boolean(process.env.ENSEMBL_GO_BACKEND_URL),
+      value: process.env.ENSEMBL_GO_BACKEND_URL || '',
+      details: process.env.ENSEMBL_GO_BACKEND_URL
+        ? 'Using ENSEMBL_GO_BACKEND_URL. WSL auto-launch is disabled until that backend responds.'
         : `Using the managed localhost backend at ${BACKEND_HOST}:${BACKEND_PORT}.`,
     },
     wsl: { ok: null, details: 'Not checked yet.' },
@@ -686,7 +686,7 @@ function getWslDistroVersion(output, distro) {
 }
 
 async function resolveWslDistro() {
-  const override = sanitizeSpawnArgument(process.env.ENSEMBL_LOCAL_WSL_DISTRO);
+  const override = sanitizeSpawnArgument(process.env.ENSEMBL_GO_WSL_DISTRO);
   const verbose = await runCommandCapture(getWslCommand(), ['-l', '-v'], { timeoutMs: 15000 });
   if (verbose.status === 0) {
     const distro = override || parseWslListOutput(verbose.stdout);
@@ -762,7 +762,7 @@ async function waitForBackendReady(maxAttempts = 60, intervalMs = 500) {
 }
 
 function resolveWslPythonCommand(linuxRootPath) {
-  const override = sanitizeSpawnArgument(process.env.ENSEMBL_LOCAL_WSL_PYTHON);
+  const override = sanitizeSpawnArgument(process.env.ENSEMBL_GO_WSL_PYTHON);
   if (override) {
     return override;
   }
@@ -778,7 +778,7 @@ function resolveWslPythonCommand(linuxRootPath) {
 // backend with the same token and the same persistent data directory.
 function getWslBackendEnvAssignments(userDataDir) {
   return [
-    `ENSEMBL_LOCAL_API_TOKEN=${quoteForPosixShell(LOCAL_API_TOKEN)}`,
+    `ENSEMBL_GO_API_TOKEN=${quoteForPosixShell(LOCAL_API_TOKEN)}`,
     `ENSEMBL_GO_USER_DATA_DIR=${quoteForPosixShell(userDataDir)}`,
   ].join(' ');
 }
@@ -792,7 +792,7 @@ function createWindowsSetupCommands(linuxRootPath, userDataDir, pythonCommand, u
   const requirementsPath = path.posix.join(linuxRootPath, 'backend', 'requirements.txt');
   const venvDir = path.posix.join(linuxRootPath, 'backend', '.venv');
   const venvPython = path.posix.join(venvDir, 'bin', 'python');
-  const pythonOverride = sanitizeSpawnArgument(process.env.ENSEMBL_LOCAL_WSL_PYTHON);
+  const pythonOverride = sanitizeSpawnArgument(process.env.ENSEMBL_GO_WSL_PYTHON);
   const installWithUv = pythonOverride
     ? `uv pip install --python ${quoteForPosixShell(pythonCommand)} -r ${quoteForPosixShell(requirementsPath)}`
     : `uv venv --python 3.12 ${quoteForPosixShell(venvDir)} && uv pip install --python ${quoteForPosixShell(venvPython)} -r ${quoteForPosixShell(requirementsPath)}`;
@@ -814,7 +814,7 @@ async function collectWindowsDiagnostics(health = { ok: false, statusCode: null,
   const diagnostics = createEmptyDiagnostics();
   diagnostics.health = { ok: health.ok, details: createHealthDetails(health) };
 
-  if (process.env.ENSEMBL_LOCAL_BACKEND_URL) {
+  if (process.env.ENSEMBL_GO_BACKEND_URL) {
     return {
       diagnostics,
       setupCommands: {},
@@ -823,7 +823,7 @@ async function collectWindowsDiagnostics(health = { ok: false, statusCode: null,
       backendLinuxRoot: '',
       pythonCommand: diagnostics.python.command,
       launchCommandLine: '',
-      blockingReason: `Backend URL override is set to ${process.env.ENSEMBL_LOCAL_BACKEND_URL}, but that endpoint is not healthy yet.`,
+      blockingReason: `Backend URL override is set to ${process.env.ENSEMBL_GO_BACKEND_URL}, but that endpoint is not healthy yet.`,
     };
   }
 
@@ -1022,7 +1022,7 @@ async function collectWindowsDiagnostics(health = { ok: false, statusCode: null,
 }
 
 function shouldAutoSetupWindowsBackend(result) {
-  return !process.env.ENSEMBL_LOCAL_WSL_PYTHON
+  return !process.env.ENSEMBL_GO_WSL_PYTHON
     && result.setupCommands.uvAvailable
     && result.diagnostics.wsl.ok
     && result.diagnostics.distro.ok
@@ -1146,7 +1146,7 @@ async function ensureNativeBackend({ allowLaunch = true } = {}) {
     return true;
   }
 
-  if (!allowLaunch || process.env.ENSEMBL_LOCAL_BACKEND_URL) {
+  if (!allowLaunch || process.env.ENSEMBL_GO_BACKEND_URL) {
     updateBackendState({
       ready: false,
       status: 'error',

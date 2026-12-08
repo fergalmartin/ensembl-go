@@ -89,7 +89,7 @@ def is_private_url_host(host: Optional[str]) -> bool:
 
 
 def require_loopback_client(host: Optional[str]) -> None:
-    if os.environ.get("ENSEMBL_LOCAL_ALLOW_NON_LOOPBACK") == "1":
+    if os.environ.get("ENSEMBL_GO_ALLOW_NON_LOOPBACK") == "1":
         return
     if not host or is_loopback_host(host):
         return
@@ -98,13 +98,13 @@ def require_loopback_client(host: Optional[str]) -> None:
 
 def validate_backend_bind_host(host: str) -> str:
     token = str(host or "").strip() or "127.0.0.1"
-    if os.environ.get("ENSEMBL_LOCAL_ALLOW_NON_LOOPBACK") == "1":
+    if os.environ.get("ENSEMBL_GO_ALLOW_NON_LOOPBACK") == "1":
         return token
     if is_loopback_host(token):
         return token
     raise SystemExit(
         "Refusing to bind Ensembl Go backend to a non-loopback host. "
-        "Set ENSEMBL_LOCAL_ALLOW_NON_LOOPBACK=1 only for an intentional local-network test."
+        "Set ENSEMBL_GO_ALLOW_NON_LOOPBACK=1 only for an intentional local-network test."
     )
 
 

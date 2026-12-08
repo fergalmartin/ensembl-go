@@ -163,7 +163,7 @@ def main() -> int:
         catalog_path = args.catalog
         log(f"using local catalogue {catalog_path}")
     else:
-        catalog_path = cache_dir / "species.new_ftp_structure.json"
+        catalog_path = cache_dir / "species.json"
         log("downloading the current species catalogue")
         _download(args.catalog_url, catalog_path)
 

@@ -10,7 +10,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:-$ROOT_DIR/exports}"
-ARCHIVE_BASENAME="${2:-ensembl_local_github_$(date +%Y%m%d-%H%M%S)}"
+ARCHIVE_BASENAME="${2:-ensembl_go_github_$(date +%Y%m%d-%H%M%S)}"
 
 if ! command -v rsync >/dev/null 2>&1; then
   echo "Error: rsync is required but not installed." >&2
@@ -23,7 +23,7 @@ if ! command -v zip >/dev/null 2>&1; then
 fi
 
 mkdir -p "$OUT_DIR"
-STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ensembl_local_export.XXXXXX")"
+STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ensembl_go_export.XXXXXX")"
 EXPORT_ROOT="$STAGE_DIR/$ARCHIVE_BASENAME"
 
 cleanup() {

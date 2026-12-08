@@ -25,15 +25,11 @@ def get_base_path():
 def get_cache_dir():
     """Return the writable cache directory, creating it if needed.
 
-    Electron supplies its user-data directory through ENSEMBL_GO_USER_DATA_DIR
-    (or the older ENSEMBL_LOCAL_USER_DATA_DIR). Without an override, source runs
-    use backend/cache and frozen builds use a platform-specific user directory.
+    Electron supplies its user-data directory through ENSEMBL_GO_USER_DATA_DIR.
+    Without an override, source runs use backend/cache and frozen builds use a
+    platform-specific user directory.
     """
-    user_data_override = (
-        os.environ.get("ENSEMBL_GO_USER_DATA_DIR")
-        or os.environ.get("ENSEMBL_LOCAL_USER_DATA_DIR")
-        or ""
-    ).strip()
+    user_data_override = (os.environ.get("ENSEMBL_GO_USER_DATA_DIR") or "").strip()
     if user_data_override:
         cache = Path(user_data_override).expanduser().resolve() / "cache"
     elif getattr(sys, 'frozen', False):
@@ -68,8 +64,8 @@ def find_mafft() -> Tuple[str, Dict[str, str]]:
         executable_names = ["mafft.bat", "mafft.exe", "mafft.cmd", "mafft"]
 
     # Electron passes explicit bundled MAFFT locations in packaged builds.
-    env_mafft_path = os.environ.get("ENSEMBL_LOCAL_MAFFT_PATH")
-    env_mafft_binaries = os.environ.get("ENSEMBL_LOCAL_MAFFT_BINARIES")
+    env_mafft_path = os.environ.get("ENSEMBL_GO_MAFFT_PATH")
+    env_mafft_binaries = os.environ.get("ENSEMBL_GO_MAFFT_BINARIES")
     if env_mafft_binaries:
         env_overrides["MAFFT_BINARIES"] = env_mafft_binaries
     if env_mafft_path and os.path.exists(env_mafft_path):
@@ -136,7 +132,7 @@ else:
 
 # Optional starting catalogue for development and offline use.
 def _resolve_species_json_path() -> Path:
-    env_path = os.environ.get("ENSEMBL_LOCAL_SPECIES_JSON")
+    env_path = os.environ.get("ENSEMBL_GO_SPECIES_JSON")
     if env_path:
         p = Path(env_path).expanduser()
         if p.exists():
@@ -145,7 +141,7 @@ def _resolve_species_json_path() -> Path:
     # Distributions do not bundle a species catalogue; it is downloaded from Ensembl on
     # first run (see DownloadManager.ensure_catalog_available). These paths only serve
     # development and offline use, where a catalogue can be placed in the repository or
-    # pointed at with ENSEMBL_LOCAL_SPECIES_JSON.
+    # pointed at with ENSEMBL_GO_SPECIES_JSON.
     candidates = [
         BASE_PATH / "cluster_test_data" / "species.new_ftp_structure.json",
         BASE_PATH / "cluster_test_data" / "species.json",

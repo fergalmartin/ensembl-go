@@ -1,7 +1,7 @@
 import { isBlockedDuringTutorial } from './tutorials/sandbox.js'
 
 export const DEFAULT_API_BASE = 'http://127.0.0.1:8000'
-export const API_TOKEN_HEADER = 'X-Ensembl-Local-Token'
+export const API_TOKEN_HEADER = 'X-Ensembl-Go-Token'
 
 let nativeFetch = null
 
@@ -42,7 +42,7 @@ export function resolveApiToken({ electronApiToken = '', envApiToken = '' } = {}
 export function getApiToken() {
   const bridge = getElectronBridge()
   const electronApiToken = typeof bridge?.getApiToken === 'function' ? bridge.getApiToken() : ''
-  const envApiToken = typeof import.meta !== 'undefined' ? (import.meta.env?.VITE_ENSEMBL_LOCAL_API_TOKEN || '') : ''
+  const envApiToken = typeof import.meta !== 'undefined' ? (import.meta.env?.VITE_ENSEMBL_GO_API_TOKEN || '') : ''
   return resolveApiToken({ electronApiToken, envApiToken })
 }
 

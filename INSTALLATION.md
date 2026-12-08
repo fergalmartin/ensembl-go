@@ -206,7 +206,7 @@ bundle size, and lint may report warnings; only lint errors are failures.
 
 To start from a local catalogue instead of downloading one, place a complete
 `species.json` in `cluster_test_data/` at the repository root, or point
-`ENSEMBL_LOCAL_SPECIES_JSON` at one.
+`ENSEMBL_GO_SPECIES_JSON` at one.
 
 ### Building packages
 

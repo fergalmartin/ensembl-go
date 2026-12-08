@@ -76,7 +76,7 @@ sudo apt install -y mafft
 ```
 
 The exact backend path should come from the app's setup screen. It is based on the bundled source contents and remains in the distro's native filesystem.
-If you already manage your own WSL virtual environment, you can keep doing that by setting `ENSEMBL_LOCAL_WSL_PYTHON` before launching the app.
+If you already manage your own WSL virtual environment, you can keep doing that by setting `ENSEMBL_GO_WSL_PYTHON` before launching the app.
 
 ## 4) Retry flow
 
@@ -110,7 +110,7 @@ Verify:
   through the WSL backend and displays their annotation overlays.
 - If MAFFT is intentionally missing, the setup screen marks it as optional and
   still allows the backend to launch.
-- If the backend is manually launched, use the setup screen's full command so `ENSEMBL_LOCAL_API_TOKEN` matches the Electron session.
+- If the backend is manually launched, use the setup screen's full command so `ENSEMBL_GO_API_TOKEN` matches the Electron session.
 
 ## 7) Installer polish checks
 
