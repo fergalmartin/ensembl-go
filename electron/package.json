@@ -2,6 +2,7 @@
   "name": "ensembl-go",
   "version": "1.0.0",
   "description": "Local genome browser and alignment viewer",
+  "desktopName": "ensembl-go.desktop",
   "homepage": "https://www.ensembl.org",
   "main": "main.js",
   "scripts": {
@@ -98,6 +99,12 @@
         }
       ]
     },
+    "appImage": {
+      "artifactName": "Ensembl-Go-${version}-${arch}.${ext}"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "deb": {
       "artifactName": "${name}_${version}_${arch}.${ext}",
       "depends": [
@@ -108,7 +115,9 @@
         "libxtst6",
         "xdg-utils",
         "libatspi2.0-0",
-        "libsecret-1-0"
+        "libsecret-1-0",
+        "libgbm1",
+        "libasound2 | libasound2t64"
       ]
     },
     "nsis": {

@@ -1,0 +1,94 @@
+name: Linux packages
+
+# Builds the Linux AppImage and .deb for testing, for x86-64 and arm64. Start it
+# from the Actions tab with "Run workflow"; the packages are attached to the run
+# as artifacts. Nothing is published. See electron/RELEASE.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      refresh_grouping:
+        description: Refresh the species grouping data from Ensembl and NCBI before packaging
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # The build host's glibc sets the oldest system a package runs on. Building in
+    # Ubuntu 22.04 (glibc 2.35) covers Debian 12, Ubuntu 22.04, Mint 21 and newer,
+    # whichever runner image GitHub currently provides.
+    container: ubuntu:22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and smoke-test the packages
+        env:
+          REFRESH_GROUPING: ${{ inputs.refresh_grouping && '1' || '0' }}
+        run: bash scripts/ci/build_linux_packages.sh
+
+      - name: Upload the AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: ensembl-go-linux-${{ matrix.arch }}-appimage
+          path: electron/dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload the .deb
+        uses: actions/upload-artifact@v7
+        with:
+          name: ensembl-go-linux-${{ matrix.arch }}-deb
+          path: electron/dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  install-test:
+    name: Install ${{ matrix.package }} on ${{ matrix.image }} (${{ matrix.arch }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # .deb: installed with apt on each Debian-family release we aim to support.
+          - { arch: x64, runner: ubuntu-24.04, package: deb, image: "ubuntu:22.04" }
+          - { arch: x64, runner: ubuntu-24.04, package: deb, image: "ubuntu:24.04" }
+          - { arch: x64, runner: ubuntu-24.04, package: deb, image: "debian:12" }
+          - { arch: arm64, runner: ubuntu-24.04-arm, package: deb, image: "ubuntu:24.04" }
+          - { arch: arm64, runner: ubuntu-24.04-arm, package: deb, image: "debian:12" }
+          # AppImage: the backend on non-Debian distributions (Arch is what SteamOS is built on).
+          - { arch: x64, runner: ubuntu-24.04, package: appimage, image: "fedora:latest" }
+          - { arch: x64, runner: ubuntu-24.04, package: appimage, image: "archlinux:latest" }
+          - { arch: arm64, runner: ubuntu-24.04-arm, package: appimage, image: "fedora:latest" }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ensembl-go-linux-${{ matrix.arch }}-${{ matrix.package }}
+          path: package
+
+      - name: Install and smoke-test
+        run: bash scripts/ci/test_linux_package_install.sh ${{ matrix.package }} package

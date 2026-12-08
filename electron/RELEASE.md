@@ -6,7 +6,7 @@ No packages are currently distributed, so every target below exists for testing.
 
 | Target | Command | Status | Backend shipped as | Build on |
 | --- | --- | --- | --- | --- |
-| Linux AppImage and `.deb` | `npm run dist:linux` | Experimental | PyInstaller executable | Linux, or a Linux container |
+| Linux AppImage and `.deb` | `npm run dist:linux` | Experimental | PyInstaller executable | GitHub Actions, Linux, or a Linux container |
 | Windows installer and zip | `npm run dist:win` | Experimental | Python source, run in WSL 2 | Windows |
 | macOS app, unsigned | `npm run dist:mac:unsigned` | Local testing only | PyInstaller executable | macOS |
 | macOS app, signed and notarized | `npm run dist` | Not currently used | PyInstaller executable | macOS |
@@ -73,6 +73,9 @@ packaging. It:
 2. Stops if at most 1% of species are uncovered.
 3. Otherwise downloads the NCBI taxdump (about 76 MB), regenerates the taxonomy
    classification, and refreshes `project_classification.json`.
+
+Set `ENSEMBL_GO_SKIP_CLASSIFICATION_REFRESH=1` to skip this step and package the
+checked-in artifacts as they are; test builds in GitHub Actions do this by default.
 
 To run it by hand, or to see where things stand without building:
 
@@ -162,24 +165,64 @@ features have not been fully tested on Linux desktops, and these steps may need
 more for your system.**
 
 Packages contain a native Electron shell and a native PyInstaller backend; people
-installing them do not need Python, Node.js, or Docker. The targets are
-`AppImage` and `deb`.
+installing them do not need Python, Node.js, or Docker. Each build produces an
+`AppImage` and a `.deb`, for x86-64 or arm64.
+
+### Which package to use
+
+- **Debian, Ubuntu, Linux Mint and other Debian-based systems:** the `.deb`.
+  `apt` installs the system libraries Electron needs, and the package installs the
+  AppArmor profile that Ubuntu 24.04 and newer require before Electron's sandbox
+  can start.
+- **Everything else (Fedora, Arch, SteamOS and others):** the AppImage. It runs
+  without installation, using the desktop's own GTK and NSS libraries.
+
+On Ubuntu 24.04 and newer the AppImage is the weaker choice: it does not get the
+AppArmor profile, so Electron's sandbox may refuse to start.
 
 ### Build host
 
 The build environment's glibc sets the oldest system the package will run on, so
 build on the oldest distribution you intend to support; a package built on current
-Fedora can fail to start on an older Ubuntu release with a loader error. Choose a
-baseline that also has the required Python and Node.js versions.
+Fedora can fail to start on an older Ubuntu release with a loader error. The
+GitHub Actions workflow and the Docker command below build in Ubuntu 22.04
+(glibc 2.35), which covers Debian 12, Ubuntu 22.04, Linux Mint 21, and newer.
 `verify-linux-backend.js` prints the glibc version it built against; record it
-with the test results. Building on an older baseline helps, but Electron and the
-backend's native dependencies (`pysam`, `pyBigWig`) still need testing on each
-intended distribution.
+with the test results.
 
 The architecture follows the build host: an x86-64 host produces an x86-64
 package, an arm64 host an arm64 one. Do not pass an explicit `--x64`/`--arm64`
 that disagrees with the host, or the Electron shell and the PyInstaller backend
 will not match.
+
+### Build with GitHub Actions
+
+The [Linux packages workflow](../.github/workflows/linux-packages.yml) builds both
+packages for x86-64 and arm64 without a Linux machine. It runs only when started
+by hand and publishes nothing.
+
+1. On GitHub, open **Actions → Linux packages → Run workflow**, choose the branch,
+   and start it. The workflow must exist on the default branch for the button to
+   appear; it can then build any branch.
+2. Each build job runs [`scripts/ci/build_linux_packages.sh`](../scripts/ci/build_linux_packages.sh)
+   in an `ubuntu:22.04` container. It bootstraps the checkout, runs
+   `npm run dist:linux`, and smoke-tests the packaged backend: it starts the
+   executable, checks the health endpoint, the API token guard and the bundled
+   structure viewer, and aligns two sequences with the bundled MAFFT.
+3. The install-test jobs then install the `.deb` with `apt` on clean Ubuntu 22.04,
+   Ubuntu 24.04 and Debian 12 containers, check that the Electron executable finds
+   every shared library, and smoke-test the installed backend. They also run the
+   AppImage's backend on Fedora and Arch Linux. Containers are not desktops, so
+   these jobs do not open the application window.
+4. When the run finishes, download the packages from the **Artifacts** section of
+   its summary page (signed in to GitHub). Each artifact is a zip holding one
+   package, and it expires after 14 days.
+
+By default the build packages the checked-in species grouping data, so it does
+not depend on the Ensembl and NCBI servers being reachable
+(`ENSEMBL_GO_SKIP_CLASSIFICATION_REFRESH=1`; see
+[Species grouping artifacts](#species-grouping-artifacts)). Tick **Refresh the
+species grouping data** when starting the run to refresh it first.
 
 ### Build directly on Linux
 
@@ -200,61 +243,29 @@ This runs the release preflight and prebuild, verifies that the produced backend
 is an ELF binary matching the host architecture, then builds the AppImage and
 `.deb`. For a faster unpacked build to check first, use `npm run dist:linux:dir`.
 
-### Build in Docker (Debian 12, amd64)
+### Build in Docker
 
-The repository's [Dockerfile](../Dockerfile.linux-amd64) builds inside Debian 12
-(Bookworm) with Node.js 22, Python 3.11, the native build tools, and MAFFT.
-Dependencies are installed inside the container; host virtual environments,
-`node_modules`, and previous builds are excluded by the adjacent
-`Dockerfile.linux-amd64.dockerignore`.
-
-Use Docker with Linux containers. On an ARM host such as an Apple Silicon Mac,
-the Docker environment must support x86-64 emulation, and emulated builds are
-slower; see [Docker's platform guidance](https://docs.docker.com/build/building/multi-platform/).
-With Colima on macOS, an x86-64 VM provides that:
+The CI build script also runs locally in Docker with Linux containers. It
+installs everything it needs inside an `ubuntu:22.04` container, so the result
+matches a GitHub Actions build. Copy the checkout in rather than mounting it, so
+host `node_modules` and virtual environments stay out of the build. From the
+repository root:
 
 ```bash
-colima start amd64 --arch x86_64 --vm-type=qemu --cpu 6 --memory 12 --disk 80
-docker context use colima-amd64
-```
-
-Docker Desktop users can use their existing Linux-container context instead.
-
-From the repository root, build the image, then run the packaging command and
-copy its artifacts into `dist-linux` on the host:
-
-```bash
-docker build --platform linux/amd64 \
-  -f Dockerfile.linux-amd64 \
-  -t ensembl-go-linux-amd64-builder .
-
 mkdir -p dist-linux
-docker run --rm --platform linux/amd64 \
-  -v "$PWD/dist-linux:/output" \
-  ensembl-go-linux-amd64-builder \
-  bash -c 'npm run dist:linux && cp -r --no-preserve=ownership dist/. /output/'
+git ls-files -co --exclude-standard -z \
+  | COPYFILE_DISABLE=1 tar --null -T - -cf - \
+  | docker run -i --rm --platform linux/amd64 -v "$PWD/dist-linux:/output" ubuntu:22.04 \
+      bash -c 'mkdir /build && tar -xf - -C /build && cd /build \
+        && bash scripts/ci/build_linux_packages.sh \
+        && cp electron/dist/*.AppImage electron/dist/*.deb electron/dist/SHA256SUMS.txt /output/'
 ```
 
-The image contains a copy of the checkout, so rebuild it after source changes.
-Use an empty output directory for each build to avoid mixing old and new
-artifacts. Do not mount your checkout over `/opt/ensembl-go`: that would hide the
-container's installed dependencies.
-
-The output includes `Ensembl Go-<version>-linux-x86_64.AppImage`,
-`ensembl-go_<version>_amd64.deb`, and `linux-unpacked/`. On a native Linux Docker
-host the exported files may be owned by root. Building in Docker does not test the
-graphical application; install the result on an x86-64 Linux desktop.
-
-Record the source commit (`git rev-parse HEAD` on the host), builder image ID,
-Python and Node.js versions, and glibc version with the artifacts; the base image
-tag and downloaded dependencies can change, so the Dockerfile alone does not pin
-every input:
-
-```bash
-docker image inspect ensembl-go-linux-amd64-builder --format '{{.Id}}'
-docker run --rm --platform linux/amd64 ensembl-go-linux-amd64-builder \
-  bash -c 'python --version; node --version; npm --version; getconf GNU_LIBC_VERSION'
-```
+`--platform linux/amd64` builds x86-64 packages; use `linux/arm64` for arm64. On
+an Apple Silicon Mac, arm64 builds run natively, while x86-64 builds need the
+Docker environment's x86-64 emulation and are much slower. Use an empty output
+directory for each build to avoid mixing old and new artifacts. Building in
+Docker does not test the graphical application; install the result on a desktop.
 
 ### Using a different catalogue URL
 
@@ -262,44 +273,31 @@ Packaging needs internet access for the species catalogue and, when grouping
 needs regenerating, the NCBI taxonomy data. The build-time refresh uses
 `https://ftp.ebi.ac.uk/pub/ensemblorganisms/species.json`. A checkout that still
 fails with a 404 for `species.new_ftp_structure.json` predates that URL; update it
-(and rebuild the Docker image) before retrying.
+before retrying.
 
-To use another endpoint, pass `--catalog-url` to the refresh, then run the
-remaining steps yourself so `dist:linux` does not repeat the refresh with the
-default URL. For Docker, first open a shell at the repository root inside the
-container:
-
-```bash
-docker run --rm -it --platform linux/amd64 \
-  -v "$PWD/dist-linux:/output" -w /opt/ensembl-go \
-  ensembl-go-linux-amd64-builder bash
-```
-
-Then, from the repository root:
+To use another endpoint, run the refresh yourself with `--catalog-url`, then
+build with `ENSEMBL_GO_SKIP_CLASSIFICATION_REFRESH=1` so `dist:linux` does not
+repeat the refresh with the default URL. From the repository root:
 
 ```bash
-npm --prefix electron run check:electron-runtime
 npm --prefix electron run refresh:classification -- --catalog-url <url>
-npm --prefix electron run prebuild:linux
-npm --prefix electron run verify:linux-backend
-(cd electron && node node_modules/electron-builder/cli.js --linux AppImage deb)
+(cd electron && ENSEMBL_GO_SKIP_CLASSIFICATION_REFRESH=1 npm run dist:linux)
 ```
 
-In Docker, copy the artifacts out with
-`cp -r --no-preserve=ownership electron/dist/. /output/` before exiting. The
-running application fetches the catalogue separately: it uses the same
+The running application fetches the catalogue separately: it uses the same
 `species.json` URL unless `ENSEMBL_GO_SPECIES_JSON_URL` is set, and that
 variable does not affect the build-time refresh.
 
 ### Installing a test build
 
 There is no code signing on Linux. Use a desktop with a graphical session and a
-package matching its CPU architecture. Replace the version and architecture in
-these examples with your package's filename.
+package matching its CPU architecture (`uname -m` prints `x86_64` or `aarch64`).
+Replace the version and architecture in these examples with your package's
+filename.
 
 On Debian or Ubuntu, install the `.deb` with `apt` so its declared system
-dependencies are installed too, then launch it from a terminal or the
-application menu:
+dependencies are installed too, then launch it from the application menu or a
+terminal:
 
 ```bash
 sudo apt update
@@ -307,23 +305,39 @@ sudo apt install ./ensembl-go_1.0.0_amd64.deb
 ensembl-go
 ```
 
-Or make the AppImage executable and run it. Its filename contains a space
-(it follows the `${productName}` naming of the other platforms), so keep the
-quotes:
+Or make the AppImage executable and run it:
 
 ```bash
-chmod +x "Ensembl Go-1.0.0-linux-x86_64.AppImage"
-./"Ensembl Go-1.0.0-linux-x86_64.AppImage"
+chmod +x Ensembl-Go-1.0.0-x86_64.AppImage
+./Ensembl-Go-1.0.0-x86_64.AppImage
 ```
 
 If the AppImage reports a FUSE error, follow the
 [AppImage FUSE instructions](https://docs.appimage.org/user-guide/troubleshooting/fuse.html)
-or use the `.deb`. If the package was built without MAFFT, install it with
-`sudo apt install mafft`.
+or use the `.deb`. An AppImage does not add itself to the application menu; tools
+such as Gear Lever can do that. If the package was built without MAFFT, install
+it from the distribution's packages.
 
 Run the [smoke test](#smoke-test), and also check that an output directory outside
 `$HOME` is writable. Record the distribution and version, architecture, package
 filename, source commit, and any startup errors with the results.
+
+#### Steam Deck
+
+Use the x86-64 AppImage in Desktop Mode. It runs directly on SteamOS, without
+Distrobox, Python or Node.js:
+
+1. In Desktop Mode, open the workflow run's page in a browser, download the
+   `ensembl-go-linux-x64-appimage` artifact, and unzip it.
+2. In Dolphin, right-click the AppImage, open **Properties → Permissions**, and
+   tick **Is executable**; or run `chmod +x` on it in Konsole.
+3. Double-click it, or run it from Konsole to see the backend's log output.
+
+Running it from Konsole the first time is worth it: if the window does not
+appear, the terminal shows why. The `.deb` can also be tried inside an Ubuntu
+Distrobox with `sudo apt install ./ensembl-go_*_amd64.deb`, which checks that its
+dependencies resolve, although Distrobox does not reproduce a real Ubuntu
+desktop's sandbox rules.
 
 ### Known Linux specifics
 
@@ -336,6 +350,14 @@ filename, source commit, and any startup errors with the results.
   distribution's user-namespace policy and the package format. If launch reports
   a sandbox error, keep the error for troubleshooting rather than disabling the
   sandbox as a normal installation step.
+- The AppImage uses electron-builder's static AppImage runtime
+  (`build.toolsets.appimage` in `electron/package.json`), so it needs no
+  `libfuse2`, which Ubuntu 22.04 and newer no longer install. The default legacy
+  runtime needs FUSE 2 and, at least on arm64, an unversioned `libz.so` that
+  desktops rarely have; the Fedora install test caught it failing to start.
+- The `.deb` dependency list (`build.deb.depends`) must cover every library the
+  Electron executable links against. The install-test jobs check this with `ldd`
+  and name any missing library.
 - `snap` is deliberately not a target. Its confinement interferes with launching
   the bundled backend and with reaching output directories outside the snap's own
   writable area.
